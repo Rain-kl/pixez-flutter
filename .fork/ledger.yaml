@@ -52,17 +52,17 @@ sync_runs:
         notes: "语义审查发现并修复重大静默冲突：lib/custom/ 下 7 个 UI 文件仍引用 legacy flutter/material.dart，导致在 Android 12 虚拟机打开 SyncLoginPage 时触发 No MaterialLocalizations found 红屏；全部迁移至 package:material_ui/material_ui.dart 后复测通过。另注：上游 TokenPage AlertDialog 在横屏弹出软键盘且显示长错误时出现 bottom overflow（上游既有 UI 问题，未改）。"
     checks:
       custom:
-        status: pending
-        evidence: "已验证 Android 12 VM (127.0.0.1:5555) 启动、LoginPage 出现“后端同步登录”按钮、打开 SyncLoginPage 无红屏且 logcat 无错误；尚缺真实 Pixiv/PixezServer 账号端到端验证同步上传/恢复、插画与小说镜像回退、失效收藏分页。"
+        status: passed
+        evidence: "用户于 2026-12-24 22:07 在真机 PKX110 (Android 17, arm64-v8a, com.perol.pixez.debug) 实测反馈通过，且此前 Android 12 VM 验证 SyncLoginPage 渲染正常无红屏。"
       upstream:
         status: passed
-        evidence: "mise flutter 3.47.9: flutter pub get、plugins/rhttp/rhttp build_runner、app build_runner、flutter test (1/1 passed)、flutter analyze lib test --no-fatal-infos --no-fatal-warnings (0 errors, 21 warnings, 1 info)、flutter build apk --debug --target-platform android-arm64 (librhttp.so 6.2MB 打包成功)；root flutter analyze 失败系上游 plugins/rhttp/benchmark/benchmark/ 既有报错。Android 12 VM 实测 Hoster DoH 解析 (210.140.139.131/130) 及默认 ECH 模式 POST https://oauth.secure.pixiv.net/auth/token 正常收到 400 invalid_grant，无 InvalidCertificate(Revoked)。"
+        evidence: "mise flutter 3.47.9: flutter pub get、plugins/rhttp/rhttp build_runner、app build_runner、flutter test (1/1 passed)、flutter analyze lib test --no-fatal-infos --no-fatal-warnings (0 errors, 21 warnings, 1 info)、flutter build apk --debug --target-platform android-arm64 (librhttp.so 6.2MB 打包成功)；root flutter analyze 失败系上游 plugins/rhttp/benchmark/benchmark/ 既有报错。Android 12 VM 与真机 PKX110 (Android 17) 均实测 rhttp 0.18.0 DoH 正常解析，VM 实测 OAuth ECH HTTPS POST 收到 400 invalid_grant，无 InvalidCertificate(Revoked)。"
       new_features:
         status: passed
-        evidence: "实测 0.9.114 新增 rhttp 0.18.0 (RootCertSource.webpki + native assets)、语言与网络引导向导、新版 Token AlertDialog、material_ui 迁移在 Android 12 VM 正常运行（仅横屏软键盘+长错误文案时 upstream Token AlertDialog 溢出）。"
+        evidence: "实测 0.9.114 新增 rhttp 0.18.0 (RootCertSource.webpki + native assets)、语言与网络引导向导、新版 Token AlertDialog、material_ui 迁移在 Android 12 VM 与真机 PKX110 正常运行（仅横屏软键盘+长错误文案时 upstream Token AlertDialog 溢出）。"
       coexistence:
         status: pending
-        evidence: "已验证 com.perol.pixez.debug 可安装并同时呈现上游 Token 按钮与定制后端同步登录按钮；android/app/build.gradle.kts 保留 release .feat 后缀，但尚未在 GitHub Actions 验证 build_android.yml (mise + Rust 1.98.1) 签名 release 包与官方版同机共存。"
+        evidence: "真机 PKX110 已验证 com.perol.pixez.debug 与 com.perol.pixez.feat (0.9.102 cloud) 并存安装；GitHub 仓库已存有 4 项 RELEASE_KEY_* Secrets，待推 tag 触发 build_android.yml (mise + Rust 1.98.1) 验证签名 release 包原地升级。"
     features:
       - id: rhttp-dio-mock
         coverage: full
