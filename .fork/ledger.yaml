@@ -5,7 +5,125 @@ upstream_branch: "master"
 last_synced_sha: ""
 last_synced_tag: ""
 
-sync_runs: []
+sync_runs:
+  - id: sync-0.9.114
+    started: "2026-12-24T21:10:00+08:00"
+    completed: ""
+    method: merge
+    status: paused
+    from_sha: "05f24bddba15ca12f3e03efa749d2635a34fbf72"
+    target_sha: "f11be4ddf03775175006e4b3ebd70c446961f4e6"
+    fork_before_sha: "2712a87c862df94d06477e623008d42fbcacf467"
+    fork_after_sha: "d8234d3b0f9fc3d6cf8010b562305c887dec1aab"
+    units:
+      - ref: "0.9.114 (05f24bdd..f11be4dd, 199 commits)"
+        status: processed
+        strategy: BLEND
+        conflicts:
+          - ".github/workflows/build_ios.yml"
+          - ".github/workflows/build_windows.yml"
+          - "android/app/build.gradle.kts"
+          - "lib/component/illust_card.dart"
+          - "lib/component/pixiv_image.dart"
+          - "lib/page/login/token_page.dart"
+          - "lib/page/picture/illust_detail_content.dart"
+          - "lib/page/picture/illust_lighting_page.dart"
+          - "lib/page/picture/illust_row_page.dart"
+          - "pubspec.lock"
+          - "pubspec.yaml"
+        root_cause: "上游升级 rhttp 0.18.0（native assets 与 Rustls webpki-roots）、迁移 material_ui/cupertino_ui、重构 TokenPage 为 AlertDialog、将弹窗 context 重命名为 dialogContext、新增 debug applicationIdSuffix，以及与本地定制接入点重叠。"
+        prevention: "1) 移除 rhttp-dio-mock 后与上游 pubspec/CI 保持一致，避免依赖覆盖冲突；2) lib/custom/ UI 统一使用 package:material_ui/material_ui.dart 避免无 Git 冲突的 Localizations 运行时红屏；3) 后续升至 0.9.115+/master 须单独评估 MobX->Riverpod 3 与 illust_persist->history 变更。"
+        tradeoff: true
+        decision:
+          approved_by: "ryan"
+          choice: "分两步先同步 0.9.114；按问题优先切回上游官方 rhttp 0.18.0（不保留旧 Mock 或补空壳）；删除 legacy-docker-server-ci 与 upstream-merge-cleanup。"
+          reference: "user request 2026-12-24T21:09:28+08:00 & Android VM 2026-12-24T21:12:59+08:00"
+        patches:
+          - "rhttp-dio-mock"
+          - "pixez-sync-core"
+          - "illust-mirroring"
+          - "novel-mirroring"
+          - "removed-bookmarks"
+          - "android-build-and-ci"
+          - "upstream-merge-cleanup"
+        semantic_review: passed
+        validation: passed
+        resolution_commit: "d8234d3b0f9fc3d6cf8010b562305c887dec1aab"
+        notes: "语义审查发现并修复重大静默冲突：lib/custom/ 下 7 个 UI 文件仍引用 legacy flutter/material.dart，导致在 Android 12 虚拟机打开 SyncLoginPage 时触发 No MaterialLocalizations found 红屏；全部迁移至 package:material_ui/material_ui.dart 后复测通过。另注：上游 TokenPage AlertDialog 在横屏弹出软键盘且显示长错误时出现 bottom overflow（上游既有 UI 问题，未改）。"
+    checks:
+      custom:
+        status: pending
+        evidence: "已验证 Android 12 VM (127.0.0.1:5555) 启动、LoginPage 出现“后端同步登录”按钮、打开 SyncLoginPage 无红屏且 logcat 无错误；尚缺真实 Pixiv/PixezServer 账号端到端验证同步上传/恢复、插画与小说镜像回退、失效收藏分页。"
+      upstream:
+        status: passed
+        evidence: "mise flutter 3.47.9: flutter pub get、plugins/rhttp/rhttp build_runner、app build_runner、flutter test (1/1 passed)、flutter analyze lib test --no-fatal-infos --no-fatal-warnings (0 errors, 21 warnings, 1 info)、flutter build apk --debug --target-platform android-arm64 (librhttp.so 6.2MB 打包成功)；root flutter analyze 失败系上游 plugins/rhttp/benchmark/benchmark/ 既有报错。Android 12 VM 实测 Hoster DoH 解析 (210.140.139.131/130) 及默认 ECH 模式 POST https://oauth.secure.pixiv.net/auth/token 正常收到 400 invalid_grant，无 InvalidCertificate(Revoked)。"
+      new_features:
+        status: passed
+        evidence: "实测 0.9.114 新增 rhttp 0.18.0 (RootCertSource.webpki + native assets)、语言与网络引导向导、新版 Token AlertDialog、material_ui 迁移在 Android 12 VM 正常运行（仅横屏软键盘+长错误文案时 upstream Token AlertDialog 溢出）。"
+      coexistence:
+        status: pending
+        evidence: "已验证 com.perol.pixez.debug 可安装并同时呈现上游 Token 按钮与定制后端同步登录按钮；android/app/build.gradle.kts 保留 release .feat 后缀，但尚未在 GitHub Actions 验证 build_android.yml (mise + Rust 1.98.1) 签名 release 包与官方版同机共存。"
+    features:
+      - id: rhttp-dio-mock
+        coverage: full
+        action: retired
+        reason: "原 patch 仅用于规避早期 rhttp 在 Android 的 Rustls InvalidCertificate(Revoked) 及临时跳过 Rust 构建；0.9.114 上游 rhttp 0.18.0 恢复 webpki-roots 默认信任，按问题优先原则移除 lib/custom/mocks/ 并切回上游 rhttp。"
+        reachability: "启动 Rhttp.init() -> Hoster.dnsQuery() DoH -> OAuthClient POST https://oauth.secure.pixiv.net/auth/token (ECH + webpki)"
+        evidence: "Android 12 VM (127.0.0.1:5555) logcat: 解析出 210.140.139.131 / 210.140.139.130，且 OAuth HTTPS POST 收到 Cloudflare 返回 HTTP 400 invalid_grant，无 InvalidCertificate(Revoked)。"
+        decision:
+          approved_by: "ryan"
+          choice: "坚持问题优先，切回上游官方网络库并实测，不保留旧替身或补空壳。"
+          reference: "user request 2026-12-24T21:09:28+08:00"
+      - id: pixez-sync-core
+        coverage: none
+        action: keep
+        reason: "上游无自建伴生后端账号/屏蔽规则/历史同步能力。所有接入点均保留；lib/custom/ UI 已迁移至 material_ui。"
+        reachability: "LoginPage -> 后端同步登录 -> SyncLoginPage；main.dart -> SyncConfig.ensureInitialized() -> 定时同步；Hoster.header -> SyncUtils；TokenPage._submit -> SyncService.upsertUser。"
+        evidence: "Android 12 VM 验证 SyncLoginPage 正常渲染、无 MaterialLocalizations 红屏；登录后数据上传/恢复待用户账号实测。"
+      - id: illust-mirroring
+        coverage: none
+        action: keep
+        reason: "上游仅提供静态 image_source_mirror (ImageCatHost)，无基于自建镜像服务的失败回退、状态缓存与管理页。全部接入点已保留，mirror UI 已迁移至 material_ui。"
+        reachability: "IllustCard 标识 / PixivImage._buildErrorWidget / IllustDetailContent MirrorBadge / IllustLightingPage & IllustRowPage MirrorListTile / IllustStore fallback / BookmarkPage cache invalidation。"
+        evidence: "flutter analyze lib test 0 error；登录后镜像回退与标识待用户真机实测。"
+      - id: novel-mirroring
+        coverage: none
+        action: keep
+        reason: "上游无小说镜像加速与自动入队能力。全部接入点已保留，UI 已迁移至 material_ui。"
+        reachability: "NovelLightingList 标识 / NovelStore fallback / NovelViewerPage forceMirrorSource + 自动入队 + Badge + ListTile。"
+        evidence: "flutter analyze lib test 0 error；登录后小说镜像回退待用户真机实测。"
+      - id: removed-bookmarks
+        coverage: none
+        action: keep
+        reason: "上游无失效收藏列表视图。Material/Fluent 收藏页“失效”标签与 LightingStore PagedLightSource 均保留。"
+        reachability: "BookmarkPage “失效” tab -> RemovedBookmarkSource -> LightingStore PagedLightSource.fetchNext。"
+        evidence: "flutter analyze lib test 0 error；登录后分页加载待用户真机实测。"
+      - id: android-build-and-ci
+        coverage: partial
+        action: change
+        reason: "上游新增 debug .debug 后缀，但仍无 release .feat 后缀及 build_android.yml；且切回上游 rhttp 0.18.0 后 CI 必须恢复 mise + Rust 工具链 + plugins/rhttp/rhttp 代码生成。"
+        reachability: ".github/workflows/build_android.yml + build_ios.yml + build_windows.yml + android/app/build.gradle.kts。"
+        evidence: "本地 gradle assembleDebug 成功打包 librhttp.so；build_android.yml 线上 Actions 尚未运行验证。"
+        decision:
+          approved_by: "ryan"
+          choice: "切回上游 rhttp 0.18.0，同步更新 CI 约束与构建步骤。"
+          reference: "user request 2026-12-24T21:09:28+08:00"
+      - id: upstream-merge-cleanup
+        coverage: full
+        action: upstreamed
+        reason: "上游 0.9.114 已同步移除 api_client.dart 中的 network_mode.dart import 及 pixez_network_settings.dart 中的 main.dart import。"
+        reachability: "lib/network/api_client.dart, lib/network/pixez_network_settings.dart。"
+        evidence: "git diff f11be4dd -- lib/network/api_client.dart lib/network/pixez_network_settings.dart 输出为空。"
+        decision:
+          approved_by: "ryan"
+          choice: "删除/退出无用导入清理旧项。"
+          reference: "user request 2026-12-24T21:09:28+08:00"
+      - id: fork-project-docs
+        coverage: none
+        action: keep
+        reason: "Fork 设计与部署文档，本轮上游未命中。"
+        reachability: "docs/design/*.md, docs/deployment/deployment.md。"
+        evidence: "未受 0.9.114 上游改动影响，forker validate-manifest 通过。"
 # 首次登记将 sync_runs: [] 改成 sync_runs:。命令输出和用户决定必须能回查。
 #  - id: sync-release
 #    started: ""
