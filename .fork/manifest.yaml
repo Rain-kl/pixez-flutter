@@ -9,6 +9,11 @@ fork:
 patches:
   - id: rhttp-dio-mock
     title: "rhttp 与 dio_compatibility_layer 本地 Mock 依赖覆盖"
+    kind: workaround
+    solves: >
+      规避早期 rhttp 在 Android 上的 Rustls 证书吊销校验失败 (InvalidCertificate(Revoked))，
+      并临时绕过本地与 CI 的 Rust 工具链构建负担；并非目标业务功能，上游升级 rhttp 修复
+      根证书校验后应优先切回官方 rhttp 并真机实测。
     level: L4
     extension_point: core_patch
     status: active
@@ -79,6 +84,10 @@ patches:
 
   - id: pixez-sync-core
     title: "PixEzServer/Wavelet 账号与本地数据同步核心"
+    kind: feature
+    solves: >
+      为客户端提供上游缺失的自建伴生后端（PixEzServer/Wavelet）多端同步能力，
+      同步账号凭证、屏蔽规则与本地浏览历史。
     level: L3
     extension_point: seam
     status: active
@@ -195,6 +204,10 @@ patches:
 
   - id: illust-mirroring
     title: "插画镜像加速、失败回退与镜像管理"
+    kind: feature
+    solves: >
+      在部分网络环境下 Pixiv 原图加载失败或出现 limit_unknown_360 失效图时，
+      自动回退至自建镜像服务，并在卡片/详情页展示镜像状态与管理入口。
     level: L3
     extension_point: seam
     status: active
@@ -297,6 +310,10 @@ patches:
 
   - id: novel-mirroring
     title: "小说镜像加速、自动入队与失败回退"
+    kind: feature
+    solves: >
+      为小说提供上游缺失的自建镜像详情/正文加载、失败回退、打开详情页自动入队
+      镜像以及列表/详情已镜像标识。
     level: L3
     extension_point: seam
     status: active
@@ -367,6 +384,10 @@ patches:
 
   - id: removed-bookmarks
     title: "已失效收藏插画列表标签页"
+    kind: feature
+    solves: >
+      配合后端收藏导出失效追踪，在 Material 与 Fluent 收藏页增加“失效”标签，
+      支持浏览已删除或失效的收藏插画（上游不提供此视图）。
     level: L3
     extension_point: seam
     status: active
@@ -425,6 +446,10 @@ patches:
 
   - id: android-build-and-ci
     title: "Fork 独立 CI 构建、Android 包名后缀与签名工具"
+    kind: ops
+    solves: >
+      维护 Fork 独立发版 CI、签名配置脚本与 Android .feat/.debug 包名后缀，
+      使 Fork 版 APK 可与上游官方版同机并存安装并支持自动化构建分发。
     level: L3
     extension_point: seam
     status: active
@@ -494,10 +519,14 @@ patches:
     retirement_criteria: "当上游合并并移除 rhttp Rust 构建或不再分发 Fork 定制安装包时评估退出对应 CI 差异。"
 
   - id: legacy-docker-server-ci
-    title: "旧版 ./server Docker 镜像构建工作流（待退出）"
+    title: "旧版 ./server Docker 镜像构建工作流（已退役）"
+    kind: ops
+    solves: >
+      原用于为仓库内旧版 ./server 目录构建 Docker 镜像；后端已迁移至独立仓库且
+      ./server 已在 b5a4ec59 移除，已按用户确认删除 .github/workflows/docker-server.yml。
     level: L2
     extension_point: wrapper
-    status: candidate_retire
+    status: retired
     load_bearing: false
     owner: "ryan"
     tickets: []
@@ -521,6 +550,10 @@ patches:
 
   - id: upstream-merge-cleanup
     title: "上游合并残留未使用 import 清理（待退出）"
+    kind: bugfix
+    solves: >
+      清理先前合并上游（a8c48c9b）时在 api_client.dart 与 pixez_network_settings.dart
+      残留的两处未使用 import，消除静态分析警告；上游 0.9.114 已同步清理。
     level: L4
     extension_point: core_patch
     status: candidate_retire
@@ -562,6 +595,10 @@ patches:
 
   - id: fork-project-docs
     title: "Fork 项目设计与部署参考文档"
+    kind: ops
+    solves: >
+      集中存放 Fork 项目架构概览、PixezServer/Wavelet 接口设计与多平台部署说明，
+      便于长期维护与交接。
     level: L2
     extension_point: wrapper
     status: active
