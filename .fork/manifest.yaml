@@ -1,0 +1,590 @@
+schema_version: 2
+
+fork:
+  upstream_remote: "upstream"
+  upstream_branch: "master"
+  base_ref: "05f24bddba15ca12f3e03efa749d2635a34fbf72"
+  extension_root: "lib/custom/"
+
+patches:
+  - id: rhttp-dio-mock
+    title: "rhttp 与 dio_compatibility_layer 本地 Mock 依赖覆盖"
+    level: L4
+    extension_point: core_patch
+    status: active
+    load_bearing: true
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 984bbab1, d4330563)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      为绕过 Rust rhttp 工具链构建负担并规避 Android 上 Rustls 证书吊销校验失败
+      (InvalidCertificate(Revoked))，通过 pubspec.yaml dependency_overrides
+      将 rhttp 与 dio_compatibility_layer 指向 lib/custom/mocks/，底层降级为 Dio
+      原生 IOHttpClientAdapter。虽然业务 Dart 调用点零改动，但该替换改变了底层传输
+      语义（Mock 忽略 enableEch/requireEch/tlsSettings/dnsSettings），因此如实标注为 L4。
+    contract: ".fork/contracts/rhttp-dio-mock.md"
+    entrypoints:
+      - "pubspec.yaml"
+      - "lib/main.dart"
+      - "lib/er/hoster.dart"
+      - "lib/network/api_client.dart"
+      - "lib/network/pixez_network_settings.dart"
+    touches:
+      files:
+        - "lib/custom/mocks/**"
+        - "pubspec.yaml"
+        - "pubspec.lock"
+      upstream_files:
+        - "pubspec.yaml"
+        - "pubspec.lock"
+    seams:
+      - file: "pubspec.yaml"
+        symbol: "dependency_overrides"
+        kind: "override"
+        note: "将 rhttp 与 dio_compatibility_layer 映射至 ./lib/custom/mocks/*"
+    upstream_deps:
+      - target: "pubspec.yaml:dependency_overrides"
+        kind: "config"
+        expectation: "保留原有 permission_handler_apple 等覆盖项，并持续映射 rhttp 与 dio_compatibility_layer"
+      - target: "lib/network/pixez_network_settings.dart"
+        kind: "signature"
+        expectation: "仅调用 Mock 已实现的 Rhttp/RhttpCompatibleClient/ClientSettings/TlsSettings/DnsSettings 签名"
+      - target: "lib/er/hoster.dart:Hoster.createDioClient"
+        kind: "signature"
+        expectation: "通过 ConversionLayerAdapter(compatibleClient) 挂载 IOHttpClientAdapter"
+      - target: "lib/network/api_client.dart"
+        kind: "signature"
+        expectation: "依赖 rhttp 兼容客户端构造与请求接口，新增 API 须同步补齐 Mock 空壳"
+    constraints:
+      - rule: MUST
+        text: "pubspec.yaml 必须保留 rhttp 本地 Mock path 覆盖配置。"
+        pattern: "path: ./lib/custom/mocks/rhttp"
+      - rule: MUST
+        text: "pubspec.yaml 必须保留 dio_compatibility_layer 本地 Mock path 覆盖配置。"
+        pattern: "path: ./lib/custom/mocks/dio_compatibility_layer"
+      - rule: MUST
+        text: "上游新增 rhttp API 成员时，应在 lib/custom/mocks/rhttp/lib/rhttp.dart 中对齐签名，而非扩散修改上游调用点。"
+      - rule: MUST_NOT
+        text: "禁止在同步上游时静默移除 rhttp 或 dio_compatibility_layer 的 dependency_overrides。"
+    verification:
+      - "flutter pub get"
+      - "flutter analyze"
+    retirement_criteria: "当上游修复或移除 Rustls Revoked 校验问题且不再需要跳过 Rust 构建，或上游迁移出 rhttp 时评估退出。"
+    approval:
+      approved_by: "ryan <ryan@arctel.net> (历史提交待复审)"
+      approved_at: "2026-06-25"
+      reason: "迁移自历史提交 984bbab1、d4330563 及原 docs/merge/rhttp-mock-merge-guide.md；本次仅统一纳入 Forker 管理，未新增审批。"
+
+  - id: pixez-sync-core
+    title: "PixEzServer/Wavelet 账号与本地数据同步核心"
+    level: L3
+    extension_point: seam
+    status: active
+    load_bearing: true
+    owner: "ryan"
+    tickets: []
+    origin: "local (commit 17ee0354 等历史同步提交)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      上游不提供自建伴生后端的账号凭证、屏蔽规则与浏览历史同步能力。全部 HTTP 请求、
+      配置持久化、定时调度与页面 UI 隔离在 lib/custom/，上游仅保留启动初始化、鉴权请求头
+      注入、token 刷新/登录/切号同步触发和设置/登录入口等薄接入点。
+      另注：lib/models/illust_persist.dart:getAccount 额外查询 ctitle/cuser_name 列，后续可评估收敛。
+    contract: ".fork/contracts/pixez-sync-core.md"
+    entrypoints:
+      - "lib/main.dart"
+      - "lib/er/hoster.dart"
+      - "lib/page/login/login_page.dart"
+      - "lib/page/login/token_page.dart"
+      - "lib/page/account/select/account_select_page.dart"
+      - "lib/page/hello/setting/setting_page.dart"
+      - "lib/network/refresh_token_interceptor.dart"
+    touches:
+      files:
+        - "lib/custom/services/sync_api.dart"
+        - "lib/custom/services/sync_config.dart"
+        - "lib/custom/services/sync_scheduler_service.dart"
+        - "lib/custom/services/sync_service.dart"
+        - "lib/custom/services/sync_user_data_service.dart"
+        - "lib/custom/utils/sync_data_utils.dart"
+        - "lib/custom/utils/sync_utils.dart"
+        - "lib/custom/pages/sync_login_page.dart"
+        - "lib/custom/pages/sync_settings_page.dart"
+        - "lib/main.dart"
+        - "lib/er/hoster.dart"
+        - "lib/models/illust_persist.dart"
+        - "lib/network/refresh_token_interceptor.dart"
+        - "lib/page/account/select/account_select_page.dart"
+        - "lib/page/hello/setting/setting_page.dart"
+        - "lib/page/login/login_page.dart"
+        - "lib/page/login/token_page.dart"
+      upstream_files:
+        - "lib/main.dart"
+        - "lib/er/hoster.dart"
+        - "lib/models/illust_persist.dart"
+        - "lib/network/refresh_token_interceptor.dart"
+        - "lib/page/account/select/account_select_page.dart"
+        - "lib/page/hello/setting/setting_page.dart"
+        - "lib/page/login/login_page.dart"
+        - "lib/page/login/token_page.dart"
+    seams:
+      - file: "lib/main.dart"
+        symbol: "main"
+        kind: "call_forward"
+        note: "初始化 SyncConfig.ensureInitialized()，启用时调用 SyncService.startPeriodicSyncTimer()"
+      - file: "lib/er/hoster.dart"
+        symbol: "Hoster.header"
+        kind: "call_forward"
+        note: "调用 SyncUtils.addAuthHeaderIfNeeded(url, map)；createDioClient 中移除了冗余非空断言(2db6cbac)"
+      - file: "lib/models/illust_persist.dart"
+        symbol: "IllustPersistProvider.getAccount"
+        kind: "query_columns"
+        note: "查询列补齐 ctitle 与 cuser_name，保持返回模型字段完整"
+      - file: "lib/network/refresh_token_interceptor.dart"
+        symbol: "RefreshTokenInterceptor.onRequest"
+        kind: "call_forward"
+        note: "token 刷新成功后异步调用 SyncService.upsertUser(updatedAccount)"
+      - file: "lib/page/account/select/account_select_page.dart"
+        symbol: "_AccountSelectPageState.build"
+        kind: "call_forward"
+        note: "切换账号后异步触发旧账号上传与新账号拉取恢复"
+      - file: "lib/page/hello/setting/setting_page.dart"
+        symbol: "_SettingPageState.build"
+        kind: "menu_entry"
+        note: "增加“数据同步”ListTile 入口跳转 SyncSettingsPage"
+      - file: "lib/page/login/login_page.dart"
+        symbol: "_LoginPageState.build"
+        kind: "menu_entry"
+        note: "增加“后端同步登录”按钮跳转 SyncLoginPage"
+      - file: "lib/page/login/token_page.dart"
+        symbol: "_TokenPageState.build"
+        kind: "call_forward"
+        note: "Token 登录写入本地后异步调用 SyncService.upsertUser(accountPersist)"
+    upstream_deps:
+      - target: "lib/main.dart:main"
+        kind: "order"
+        expectation: "WidgetsFlutterBinding.ensureInitialized() 之后初始化 SyncConfig 并按开关启动定时器"
+      - target: "lib/er/hoster.dart:Hoster.header"
+        kind: "signature"
+        expectation: "返回可变 Map<String, String> headers，供 SyncUtils 仅在匹配同步服务器地址时注入 Bearer Token"
+      - target: "lib/models/account.dart:AccountPersist"
+        kind: "schema"
+        expectation: "包含 userId/name/account/mailAddress/userImage/accessToken/refreshToken/deviceToken/isPremium/xRestrict/isMailAuthorized"
+      - target: "lib/models/illust_persist.dart:IllustPersistProvider"
+        kind: "schema"
+        expectation: "本地 7 张同步表 Provider（ban_comment/ban_illust/ban_tag/ban_user/illust_persist/novel_persist/tags）保持 open/getAllAccount/close 接口"
+    constraints:
+      - rule: MUST
+        text: "应用启动时必须先完成 SyncConfig 初始化再启动同步调度。"
+        pattern: "SyncConfig.ensureInitialized()"
+      - rule: MUST
+        text: "所有同步 API 请求必须使用 Wavelet AccessToken Bearer 鉴权，并集中在 sync_api.dart 解包 { error_msg, data } envelope。"
+        pattern: "Bearer "
+      - rule: MUST_NOT
+        text: "禁止重新引入已废弃的旧版 Basic Auth 认证头。"
+        pattern: "Basic "
+      - rule: MUST_NOT
+        text: "同步请求头不得注入到非同步服务器域名（如官方 pixiv.net / pximg.net）。"
+    verification:
+      - "flutter analyze"
+      - "flutter test"
+    retirement_criteria: "当上游提供官方或可插拔的多端账号/历史同步机制，或不再使用 PixezServer 伴生后端时评估退出。"
+
+  - id: illust-mirroring
+    title: "插画镜像加速、失败回退与镜像管理"
+    level: L3
+    extension_point: seam
+    status: active
+    load_bearing: true
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 853c8e0b, 907d7c0e, e7b22127, fbb27294, d9d85a82, d038e2c9; PixivCacheManager removed in f2879737/baac7c10)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      为解决部分网络环境下 Pixiv 原图加载失败及 limit_unknown_360 失效图问题，镜像回退、状态批量缓存、
+      标识组件、操作菜单与管理页集中放在 lib/custom/。上游仅在图片组件、卡片、插画详情/菜单、
+      IllustStore 与收藏页留有接入点。注：illust_card.dart 当前包裹 Row 改动较大(+56/-35)，列为后续瘦身候选；
+      历史 PixivCacheManager 已于 f2879737 移除并对齐上游 DioCacheManager.instance。
+    contract: ".fork/contracts/illust-mirroring.md"
+    entrypoints:
+      - "lib/component/illust_card.dart"
+      - "lib/component/pixiv_image.dart"
+      - "lib/page/picture/illust_detail_content.dart"
+      - "lib/page/picture/illust_lighting_page.dart"
+      - "lib/page/picture/illust_row_page.dart"
+      - "lib/page/picture/illust_store.dart"
+      - "lib/page/user/bookmark/bookmark_page.dart"
+      - "lib/custom/pages/mirror_list_page.dart"
+    touches:
+      files:
+        - "lib/custom/services/mirror_fallback_service.dart"
+        - "lib/custom/services/mirror_source_service.dart"
+        - "lib/custom/services/mirror_status_cache.dart"
+        - "lib/custom/widgets/mirror_badge.dart"
+        - "lib/custom/widgets/mirror_list_tile.dart"
+        - "lib/custom/pages/mirror_list_page.dart"
+        - "lib/component/illust_card.dart"
+        - "lib/component/pixiv_image.dart"
+        - "lib/page/picture/illust_detail_content.dart"
+        - "lib/page/picture/illust_lighting_page.dart"
+        - "lib/page/picture/illust_row_page.dart"
+        - "lib/page/picture/illust_store.dart"
+        - "lib/page/user/bookmark/bookmark_page.dart"
+      upstream_files:
+        - "lib/component/illust_card.dart"
+        - "lib/component/pixiv_image.dart"
+        - "lib/page/picture/illust_detail_content.dart"
+        - "lib/page/picture/illust_lighting_page.dart"
+        - "lib/page/picture/illust_row_page.dart"
+        - "lib/page/picture/illust_store.dart"
+        - "lib/page/user/bookmark/bookmark_page.dart"
+    seams:
+      - file: "lib/component/illust_card.dart"
+        symbol: "_IllustCardState.initState / _IllustCardState.build"
+        kind: "widget_slot"
+        note: "调用 MirrorStatusCache.markForCheck 并在星标旁渲染镜像已缓存标识"
+      - file: "lib/component/pixiv_image.dart"
+        symbol: "_PixivImageState._buildErrorWidget / PixivProvider.url"
+        kind: "fallback"
+        note: "图片失败时通过 MirrorFallbackService.mirrorImageUrl 切换镜像地址；headers 使用 preUrl ?? url"
+      - file: "lib/page/picture/illust_detail_content.dart"
+        symbol: "_IllustDetailContentState.build"
+        kind: "widget_slot"
+        note: "在详情统计行插入 MirrorBadge"
+      - file: "lib/page/picture/illust_lighting_page.dart"
+        symbol: "_IllustVerticalPageState.buildShowModalBottomSheet"
+        kind: "menu_entry"
+        note: "更多菜单插入 MirrorListTile"
+      - file: "lib/page/picture/illust_row_page.dart"
+        symbol: "_IllustRowPageState.buildShowModalBottomSheet"
+        kind: "menu_entry"
+        note: "更多菜单插入 MirrorListTile"
+      - file: "lib/page/picture/illust_store.dart"
+        symbol: "_IllustStoreBase.fetch"
+        kind: "fallback"
+        note: "遇到 limit_unknown 或 DioException 时回退调用 MirrorFallbackService.getMirroredIllust"
+      - file: "lib/page/user/bookmark/bookmark_page.dart"
+        symbol: "_BookmarkPageState.buildTopChip / _BookMarkNestedPageState"
+        kind: "call_forward"
+        note: "刷新/切换收藏过滤时调用 MirrorStatusCache.invalidateForRefresh()"
+    upstream_deps:
+      - target: "lib/component/pixiv_image.dart:PixivProvider.url"
+        kind: "signature"
+        expectation: "请求镜像 URL 时需传入真实 url 给 Hoster.header 以按需注入 Bearer Token，并继续使用上游 pixivCacheManager"
+      - target: "lib/er/hoster.dart:Hoster.header"
+        kind: "default"
+        expectation: "通过 SyncUtils.addAuthHeaderIfNeeded 对匹配同步服务器的 /mirror/pximg 请求附加鉴权头"
+      - target: "lib/models/illust.dart:Illusts"
+        kind: "schema"
+        expectation: "mirror 接口返回与 Pixiv v1/illust/detail 兼容的 JSON 结构，可直接反序列化为 Illusts"
+    constraints:
+      - rule: MUST
+        text: "图片缓存必须统一沿用上游 pixivCacheManager，禁止重新引入独立 PixivCacheManager。"
+        pattern: "cacheManager: pixivCacheManager"
+      - rule: MUST_NOT
+        text: "禁止重新引入已移除的 PixivCacheManager 类。"
+        pattern: "PixivCacheManager"
+      - rule: MUST
+        text: "同步未启用或 serverUrl 为空时，镜像回退与标识组件必须静默空操作（no-op）。"
+    verification:
+      - "flutter analyze"
+      - "flutter test"
+    retirement_criteria: "当上游提供可配置镜像回退机制或不再维护 PixezServer 镜像服务时评估降级或退出。"
+
+  - id: novel-mirroring
+    title: "小说镜像加速、自动入队与失败回退"
+    level: L3
+    extension_point: seam
+    status: active
+    load_bearing: true
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 6e065f17, 55f9650d, f2660df3, 25964eba, 697bdabc)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      为小说提供镜像详情/正文加载、失败自动回退、打开详情页自动入队以及列表/详情已镜像标识。
+      核心逻辑隔离在 lib/custom/，上游仅保留小说列表标识、NovelStore 错误回退及 NovelViewerPage 入口接入点。
+    contract: ".fork/contracts/novel-mirroring.md"
+    entrypoints:
+      - "lib/page/novel/component/novel_lighting_list.dart"
+      - "lib/page/novel/viewer/novel_store.dart"
+      - "lib/page/novel/viewer/novel_viewer.dart"
+      - "lib/custom/pages/mirror_list_page.dart"
+    touches:
+      files:
+        - "lib/custom/services/novel_auto_mirror_service.dart"
+        - "lib/custom/services/novel_mirror_service.dart"
+        - "lib/custom/services/novel_mirror_status_cache.dart"
+        - "lib/custom/widgets/novel_mirror_badge.dart"
+        - "lib/custom/widgets/novel_mirror_list_tile.dart"
+        - "lib/custom/pages/mirror_list_page.dart"
+        - "lib/page/novel/component/novel_lighting_list.dart"
+        - "lib/page/novel/viewer/novel_store.dart"
+        - "lib/page/novel/viewer/novel_viewer.dart"
+      upstream_files:
+        - "lib/page/novel/component/novel_lighting_list.dart"
+        - "lib/page/novel/viewer/novel_store.dart"
+        - "lib/page/novel/viewer/novel_viewer.dart"
+    seams:
+      - file: "lib/page/novel/component/novel_lighting_list.dart"
+        symbol: "_NovelLightingListState.build"
+        kind: "widget_slot"
+        note: "调用 NovelMirrorStatusCache.markForCheck 并渲染已镜像标识"
+      - file: "lib/page/novel/viewer/novel_store.dart"
+        symbol: "_NovelStoreBase.fetch"
+        kind: "fallback"
+        note: "异常时回退调用 NovelMirrorService.fetchFromMirror"
+      - file: "lib/page/novel/viewer/novel_viewer.dart"
+        symbol: "NovelViewerPage / _NovelViewerPageState.initState / _buildNumItem / _showMessage"
+        kind: "call_forward"
+        note: "增加可选参数 forceMirrorSource、自动镜像入队调用、NovelMirrorBadge 与 NovelMirrorListTile"
+    upstream_deps:
+      - target: "lib/page/novel/viewer/novel_store.dart:NovelStore"
+        kind: "schema"
+        expectation: "保持 errorMessage/bookedOffset/novelTextResponse/spans/novel 与 fetchOffset() 可从外部 runInAction 写入"
+      - target: "lib/page/novel/viewer/novel_store.dart:buildSpans"
+        kind: "signature"
+        expectation: "支持通过 compute(buildSpans, novelTextResponse) 在 isolate 解析正文"
+      - target: "lib/models/novel_web_response.dart:NovelWebResponse"
+        kind: "schema"
+        expectation: "后端 /mirror/webview/v2/novel 返回兼容 Pixiv 的原始 JSON"
+    constraints:
+      - rule: MUST
+        text: "NovelAutoMirrorService 必须在 SyncConfig.enabled、autoMirrorNovels 均开启且 serverUrl 非空时才触发入队，并做内存去重。"
+        pattern: "autoMirrorNovels"
+      - rule: MUST
+        text: "forceMirrorSource 默认值必须为 false，不得破坏上游原有小说打开路径。"
+        pattern: "forceMirrorSource = false"
+    verification:
+      - "flutter analyze"
+      - "flutter test"
+    retirement_criteria: "当上游提供小说离线/镜像源接口或不再维护 PixezServer 小说镜像能力时评估退出。"
+
+  - id: removed-bookmarks
+    title: "已失效收藏插画列表标签页"
+    level: L3
+    extension_point: seam
+    status: active
+    load_bearing: false
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 54d814bd, eb68d78a)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      配合后端收藏导出失效追踪，在 Material 与 Fluent 收藏页增加“失效”标签，通过
+      PagedLightSource 接口复用上游 LightingStore 分页流程，避免复制整套列表页。
+    contract: ".fork/contracts/removed-bookmarks.md"
+    entrypoints:
+      - "lib/page/user/bookmark/bookmark_page.dart"
+      - "lib/fluent/page/user/bookmark/bookmark_page.dart"
+      - "lib/lighting/lighting_store.dart"
+    touches:
+      files:
+        - "lib/custom/services/removed_bookmark_source.dart"
+        - "lib/lighting/lighting_store.dart"
+        - "lib/page/user/bookmark/bookmark_page.dart"
+        - "lib/fluent/page/user/bookmark/bookmark_page.dart"
+      upstream_files:
+        - "lib/lighting/lighting_store.dart"
+        - "lib/page/user/bookmark/bookmark_page.dart"
+        - "lib/fluent/page/user/bookmark/bookmark_page.dart"
+    seams:
+      - file: "lib/lighting/lighting_store.dart"
+        symbol: "PagedLightSource / _LightingStoreBase.fetchNext"
+        kind: "hook"
+        note: "新增 PagedLightSource 接口，fetchNext 对实现者分派 fetchNext(nextUrl!)"
+      - file: "lib/page/user/bookmark/bookmark_page.dart"
+        symbol: "_BookmarkPageState.buildTopChip"
+        kind: "menu_entry"
+        note: "SortGroup 增加“失效”标签并切换为 RemovedBookmarkSource"
+      - file: "lib/fluent/page/user/bookmark/bookmark_page.dart"
+        symbol: "_BookmarkPageState.buildTopChip"
+        kind: "menu_entry"
+        note: "SortGroup 增加“失效”标签并切换为 RemovedBookmarkSource"
+    upstream_deps:
+      - target: "lib/lighting/lighting_store.dart:ApiForceSource"
+        kind: "signature"
+        expectation: "RemovedBookmarkSource 继承 ApiForceSource 并复用 fetch(bool force) 入口"
+      - target: "lib/lighting/lighting_store.dart:_LightingStoreBase.fetchNext"
+        kind: "signature"
+        expectation: "解析 Recommend.fromJson(result.data) 消费 { illusts, next_url } 分页结构"
+    constraints:
+      - rule: MUST
+        text: "保留 PagedLightSource 分页分派，不得破坏非 PagedLightSource 数据源原有 apiClient.getNext 行为。"
+        pattern: "PagedLightSource"
+    verification:
+      - "flutter analyze"
+      - "flutter test"
+    retirement_criteria: "当上游提供可插拔收藏数据源或原生支持失效收藏视图时降级或退出。"
+
+  - id: android-build-and-ci
+    title: "Fork 独立 CI 构建、Android 包名后缀与签名工具"
+    level: L3
+    extension_point: seam
+    status: active
+    load_bearing: true
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 6ce33625, dff28451, 2b29b491, 72f2dcb6, 1786363d)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      Fork 版 APK 需要与官方包共存（release 加 .feat 后缀、debug 加 .debug 后缀），并维护
+      自有 Android Release 工作流及无 Rust 工具链的 iOS/Windows 构建流程。
+      原 AGENTS.md 约定合并上游时保留 Fork CI 流程不被覆盖。
+      安全提示：scripts/release.jks 当前仍被跟踪在仓库中，建议后续评估移出仓库并仅依赖 CI Secrets。
+    contract: ".fork/contracts/android-build-and-ci.md"
+    entrypoints:
+      - ".github/workflows/build_android.yml"
+      - ".github/workflows/build_ios.yml"
+      - ".github/workflows/build_windows.yml"
+      - "android/app/build.gradle.kts"
+      - "scripts/setup_android_secrets.py"
+    touches:
+      files:
+        - ".github/workflows/build_android.yml"
+        - ".github/workflows/build_ios.yml"
+        - ".github/workflows/build_windows.yml"
+        - "android/app/build.gradle.kts"
+        - "scripts/setup_android_secrets.py"
+        - "scripts/release.jks"
+      upstream_files:
+        - ".github/workflows/build_ios.yml"
+        - ".github/workflows/build_windows.yml"
+        - "android/app/build.gradle.kts"
+    seams:
+      - file: "android/app/build.gradle.kts"
+        symbol: "android.buildTypes"
+        kind: "config"
+        note: "debug 使用 .debug 后缀，release 使用 .feat 后缀且在 keystorePropertiesFile 存在时应用签名"
+      - file: ".github/workflows/build_ios.yml"
+        symbol: "jobs.build.steps"
+        kind: "config"
+        note: "移除冗余 plugins/rhttp 依赖恢复与代码生成步骤"
+      - file: ".github/workflows/build_windows.yml"
+        symbol: "jobs.build"
+        kind: "config"
+        note: "使用 windows-latest 并移除 Rust 工具链与 plugins/rhttp 步骤"
+    upstream_deps:
+      - target: ".github/workflows/build_ios.yml"
+        kind: "default"
+        expectation: "同步上游时保留无 rhttp 构建步骤的 Fork 工作流状态"
+      - target: ".github/workflows/build_windows.yml"
+        kind: "default"
+        expectation: "同步上游时保留无 Rust/rhttp 步骤；若上游变更 runner 或 MSIX 流程须人工比对取舍"
+      - target: "android/app/build.gradle.kts:android.buildTypes"
+        kind: "config"
+        expectation: "保持 .feat/.debug applicationIdSuffix 以支持与官方版并存安装"
+    constraints:
+      - rule: MUST
+        text: "Android release 包必须保留 .feat 包名后缀以与上游官方包共存。"
+        pattern: "applicationIdSuffix = \".feat\""
+      - rule: MUST_NOT
+        text: "在 rhttp-dio-mock 活跃期间，CI 不得重新引入冗余 Rust 工具链安装步骤。"
+        pattern: "setup-rust-toolchain"
+    verification:
+      - "flutter analyze"
+      - "git diff upstream/master -- .github/workflows/ android/app/build.gradle.kts"
+    retirement_criteria: "当上游合并并移除 rhttp Rust 构建或不再分发 Fork 定制安装包时评估退出对应 CI 差异。"
+
+  - id: legacy-docker-server-ci
+    title: "旧版 ./server Docker 镜像构建工作流（待退出）"
+    level: L2
+    extension_point: wrapper
+    status: candidate_retire
+    load_bearing: false
+    owner: "ryan"
+    tickets: []
+    origin: "local (migrated out in b5a4ec59)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      该工作流构建上下文指向 ./server 与 ./server/Dockerfile，但旧版独立 server/ 已在
+      commit b5a4ec59（移除旧 Server）删除，伴生后端已迁移至独立仓库 PixivSync（本地未跟踪目录 PixezServer/）。
+      保留为 candidate_retire 待人工确认后删除。
+    touches:
+      files:
+        - ".github/workflows/docker-server.yml"
+    upstream_deps: []
+    constraints:
+      - rule: MUST
+        text: "删除该工作流前须经人工确认无人仍依赖基于旧 ./server 的 tag 触发镜像构建。"
+    verification:
+      - "test ! -d server"
+    retirement_criteria: "人工确认不再需要旧版 ./server Docker 构建后直接删除 .github/workflows/docker-server.yml。"
+
+  - id: upstream-merge-cleanup
+    title: "上游合并残留未使用 import 清理（待退出）"
+    level: L4
+    extension_point: core_patch
+    status: candidate_retire
+    load_bearing: false
+    owner: "ryan"
+    tickets: []
+    origin: "local (commit 2db6cbac)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      commit 2db6cbac 在合并 origin/master(a8c48c9b) 后移除了两处未使用的 import，
+      因直接改动了上游网络层文件，按 Forker 规则如实记录为 candidate_retire；
+      下次同步上游若上游已清理则可直接转为 upstreamed，否则评估是否仍需保留。
+    contract: ".fork/contracts/upstream-merge-cleanup.md"
+    touches:
+      files:
+        - "lib/network/api_client.dart"
+        - "lib/network/pixez_network_settings.dart"
+      upstream_files:
+        - "lib/network/api_client.dart"
+        - "lib/network/pixez_network_settings.dart"
+    upstream_deps:
+      - target: "lib/network/api_client.dart"
+        kind: "signature"
+        expectation: "若上游重新引入 network_mode.dart 符号使用则必须恢复对应 import"
+      - target: "lib/network/pixez_network_settings.dart"
+        kind: "signature"
+        expectation: "若上游重新引用 lib/main.dart 符号则必须恢复对应 import"
+    constraints:
+      - rule: MUST
+        text: "同步上游时若上游文件已修复或重新使用了对应符号，应直接采纳上游版本。"
+    verification:
+      - "flutter analyze"
+    retirement_criteria: "下次同步上游时核对这两行 import；上游已清理或已使用则退出本条目。"
+    approval:
+      approved_by: "ryan <ryan@arctel.net> (历史提交待复审)"
+      approved_at: "2026-06-25"
+      reason: "迁移自历史提交 2db6cbac；无新增行为改动，待后续同步复核退出。"
+
+  - id: fork-project-docs
+    title: "Fork 项目设计与部署参考文档"
+    level: L2
+    extension_point: wrapper
+    status: active
+    load_bearing: false
+    owner: "ryan"
+    tickets: []
+    origin: "local (commits 53dc6404, 853c8e0b, e7b22127)"
+    forwarded: "not-needed"
+    applied_upstream: ""
+    rationale: >
+      保留项目架构概览、伴生后端 PixezServer/Wavelet 接口设计文档与多平台部署说明；
+      原 docs/guideline/、docs/merge/、.agent/、.claude、.codex 及旧 AGENTS.md 历史规范已移除，
+      统一收敛至 Forker。
+    touches:
+      files:
+        - "docs/design/index.md"
+        - "docs/design/architecture.md"
+        - "docs/design/pixez-server-wavelet.md"
+        - "docs/deployment/deployment.md"
+    upstream_deps: []
+    constraints:
+      - rule: MUST
+        text: "文档不得重新承载与 Forker AGENTS.md 冲突的独立二开规范或指向已删除的旧规范路径。"
+    verification:
+      - "forker validate-manifest"
+    retirement_criteria: "伴生后端或项目架构文档迁出独立文档站时评估归档。"

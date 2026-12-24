@@ -79,7 +79,7 @@ Fluent 分支主要位于：
 - 空状态、失败态、展开动画。
 - ugoira 播放、HTML 文本、评论表情。
 
-二开新增组件不应直接散落在此目录，除非是在原公共组件上增加极小且向后兼容的可选能力。
+定制新增组件与上游接入约束统一遵循 [AGENTS.md](../../AGENTS.md) 与 `.fork/manifest.yaml`。
 
 ## 状态管理
 
@@ -121,10 +121,9 @@ Fluent 分支主要位于：
 
 网络请求主要经由 Dio 发起，并使用 `dio_compatibility_layer` 将 `plugins/rhttp` 提供的兼容客户端接入 Dio adapter。图片和 API 请求可根据 `userSetting.networkMode` 选择不同网络配置。
 
-设计要求：
+设计要求（详见 [AGENTS.md](../../AGENTS.md) 与 `.fork/contracts/pixez-sync-core.md`）：
 
-- 不直接把二开接口塞进现有 `ApiClient`。
-- 自定义接口应放在 `lib/custom/services/`，通过适配器或组合方式复用现有网络封装。
+- 自定义接口集中在 `lib/custom/services/`，通过适配器或组合方式复用现有网络封装，不污染上游 `ApiClient`。
 - 涉及 token、请求头、缓存策略的改动要谨慎评估登录态、刷新 token 和图片加载影响。
 
 ## 模型与持久化
@@ -192,31 +191,9 @@ Windows 工作流使用 GitVersion 计算版本，构建 release 二进制；存
 
 Android、macOS、OpenHarmony 可通过对应 Flutter/平台命令本地构建，具体见部署文档。
 
-## 二开接入边界
+## Fork 扩展与治理边界
 
-新增功能建议结构：
-
-```text
-lib/custom/
-├── custom_entry.dart
-├── custom_routes.dart
-├── custom_menu.dart
-├── custom_config.dart
-├── pages/
-├── widgets/
-├── services/
-├── models/
-├── providers/
-├── utils/
-└── constants/
-```
-
-接入原则：
-
-- 路由、菜单、依赖注入和配置开关是允许触碰原项目的主要入口。
-- 原业务页面、网络层、模型层和全局 store 只做必要兼容，不做顺手重构。
-- 自定义功能应可关闭、可删除、可迁移。
-- 涉及平台工程的改动要说明签名、权限、分发和上游同步风险。
+定制代码隔离在 `lib/custom/`，侵入等级、接入点（Seams）、上游依赖、不变量约束与退出条件统一登记在 `.fork/manifest.yaml` 与 `.fork/contracts/`，具体规则见 [AGENTS.md](../../AGENTS.md)。
 
 ### PixEz Sync 客户端扩展
 
@@ -244,4 +221,4 @@ Flutter custom 层只在 service 中集中处理 Wavelet envelope：`error_msg =
 
 `/api/pixez/**` 保留业务路径并统一返回 `{ "error_msg": "", "data": ... }`；`/mirror/**` 也需要 Wavelet AccessToken，但返回 Pixiv 形态 JSON 或二进制文件，不套系统 envelope。
 
-详细设计见 [pixez-server-wavelet.md](pixez-server-wavelet.md)，包含完整数据模型、任务体系与 API 接口说明。旧 [pixez-sync-backend.md](pixez-sync-backend.md) 为已废弃的独立后端 legacy 参考。
+详细设计见 [pixez-server-wavelet.md](pixez-server-wavelet.md)，包含完整数据模型、任务体系与 API 接口说明。旧版独立 Gin/SQLite 后端（`server/`）已在历史提交 `b5a4ec59` 移除。

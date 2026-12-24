@@ -1,6 +1,6 @@
 # PixEzServer/Wavelet 伴生后端设计文档
 
-本文档描述 PixEz 伴生后端（PixEzServer）的系统设计。后端基于 Wavelet 框架构建，使用其提供的认证、路由、数据库迁移、异步任务和文件存储等能力，承载账号同步、数据备份、镜像缓存、收藏导出追踪等业务。旧版独立的 Gin/SQLite 后端已废弃，仅作为历史参考，见 [pixez-sync-backend.md](pixez-sync-backend.md)。
+本文档描述 PixEz 伴生后端（PixEzServer）的系统设计。后端基于 Wavelet 框架构建，使用其提供的认证、路由、数据库迁移、异步任务和文件存储等能力，承载账号同步、数据备份、镜像缓存、收藏导出追踪等业务。旧版独立的 Gin/SQLite 后端（`server/`）已在历史提交 `b5a4ec59` 移除。
 
 ## 1. 产品范围
 

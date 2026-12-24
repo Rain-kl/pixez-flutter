@@ -73,7 +73,8 @@ PixEz Flutter 是使用 Flutter 编写的 pixiv 第三方客户端，面向 Andr
 │   ├── README_en.md
 │   └── README_id.md
 ├── .vscode/
-├── .agent/
+├── .agents/
+├── .fork/
 ├── android/
 ├── ios/
 ├── macos/
@@ -86,10 +87,7 @@ PixEz Flutter 是使用 Flutter 编写的 pixiv 第三方客户端，面向 Andr
 │   └── json/
 ├── docs/
 │   ├── deployment/
-│   ├── design/
-│   ├── guideline/
-│   ├── plan/
-│   └── reference/
+│   └── design/
 ├── PixezServer/
 │   ├── internal/apps/pixez/
 │   ├── internal/service/pixez/
@@ -127,7 +125,7 @@ PixEz Flutter 是使用 Flutter 编写的 pixiv 第三方客户端，面向 Andr
 - `l10n.yaml`：Flutter 国际化生成配置。
 - `.fvmrc`：项目期望使用的 Flutter SDK 版本来源。
 - `README.md`：项目介绍、下载渠道、贡献信息和反馈入口。
-- `AGENTS.md`：AI 代理接手入口，指向开发约束、设计、部署和计划文档。
+- `AGENTS.md`：Forker 统一开发约束入口，指向 `.fork/` 治理状态与 `.agents/skills/` 技能集。
 - `comment_emoji2map.py`、`to_lower.dart`、`comment_element.html`：仓库级辅助脚本或资源转换文件。
 
 ### `lib/`
@@ -168,25 +166,16 @@ Flutter 应用主体。
 
 ### 文档与发布辅助
 
-- `docs/guideline/`：开发约束和低侵入二开准则。
 - `docs/design/`：系统设计与架构文档。
 - `docs/deployment/`：构建、部署和维护文档。
-- `docs/reference/`：配置、命令行、参数等参考手册。
-- `docs/plan/`：正在进行的实现计划和交接记录。
-- `PixezServer/`：Wavelet 伴生后端，承载 PixEz 账号同步、镜像、收藏导出、Legacy 导入、Upload 存储和 Admin 任务。
+- `PixezServer/`：Wavelet 伴生后端（独立仓库 `PixivSync`，本地未跟踪目录），承载 PixEz 账号同步、镜像、收藏导出、Legacy 导入、Upload 存储和 Admin 任务。
 - `.github/workflows/`：GitHub Actions 构建工作流，目前包含 iOS 和 Windows。
 - `fastlane/`：移动端发布元数据。
 - `test/`：Flutter 测试入口。
 
-## 二开设计约束
+## Fork 开发规范入口
 
-本项目二次开发遵循低侵入原则：
-
-- 新功能优先集中在 `lib/custom/` 或现有等价扩展目录。
-- 原项目文件只做最小入口接入，如路由、菜单、依赖注入、配置开关。
-- 自定义资源优先放入 `assets/custom/`，避免混入既有资源目录。
-- 不随意修改 `lib/network/`、`lib/models/`、`lib/store/`、原页面和公共组件。
-- 必须新增依赖时，仅修改必要声明，并说明维护成本和替代方案。
+本仓库的定制开发规范、L0–L5 侵入等级、补丁清单、行为契约与上游同步流程统一由 Forker 管理，详见 [AGENTS.md](../../AGENTS.md) 与 `.fork/manifest.yaml`。
 
 ## 设计文档维护规则
 
