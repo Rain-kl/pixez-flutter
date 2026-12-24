@@ -19,7 +19,7 @@ import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:dio_compatibility_layer/dio_compatibility_layer.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_cache_manager_dio/flutter_cache_manager_dio.dart';
@@ -36,6 +36,7 @@ import 'package:pixez/models/task_persist.dart';
 import 'package:pixez/network/network_mode.dart';
 import 'package:pixez/network/pixez_network_settings.dart';
 import 'package:pixez/store/save_store.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:quiver/collection.dart';
 import 'package:rhttp/rhttp.dart' as r;
 
@@ -73,6 +74,13 @@ class TaskBean {
     this.host,
     this.source,
   });
+}
+
+class NetworkReloadMessage {
+  final NetworkMode networkMode;
+  final String? source;
+
+  NetworkReloadMessage({required this.networkMode, required this.source});
 }
 
 class Fetcher {
@@ -204,7 +212,10 @@ class Fetcher {
     sendPortToChild?.send(
       IsoContactBean(
         state: IsoTaskState.RELOAD,
-        data: userSetting.networkMode,
+        data: NetworkReloadMessage(
+          networkMode: userSetting.networkMode,
+          source: userSetting.pictureSource,
+        ),
       ),
     );
   }
@@ -237,6 +248,7 @@ class Fetcher {
     var taskPersist = await taskPersistProvider.getAccount(url);
     if (taskPersist == null) return;
     await taskPersistProvider.update(taskPersist..status = 3);
+    HapticUtil.error();
     var job = jobMaps[url];
     if (job != null) {
       job.status = 3;
@@ -276,7 +288,10 @@ entryPoint(SendMessage message) async {
   Hoster.dnsQueryFetcher();
   final dio = Dio();
   final client = await r.RhttpCompatibleClient.createSync(
-    settings: PixezNetworkSettings.forImages(currentPictureSource, currentNetworkMode),
+    settings: PixezNetworkSettings.forImages(
+      currentPictureSource,
+      currentNetworkMode,
+    ),
   );
   dio.interceptors.add(
     PixivImageSourceInterceptor(
@@ -295,10 +310,14 @@ entryPoint(SendMessage message) async {
     try {
       IsoContactBean isoContactBean = message;
       if (isoContactBean.state == IsoTaskState.RELOAD) {
-        currentNetworkMode = isoContactBean.data.NetworkMode;
-        currentPictureSource = isoContactBean.data.source;
+        final reload = isoContactBean.data as NetworkReloadMessage;
+        currentNetworkMode = reload.networkMode;
+        currentPictureSource = reload.source ?? PixezNetworkSettings.imageHost;
         final newClient = await r.RhttpCompatibleClient.createSync(
-          settings: PixezNetworkSettings.forImages(currentPictureSource, currentNetworkMode),
+          settings: PixezNetworkSettings.forImages(
+            currentPictureSource,
+            currentNetworkMode,
+          ),
         );
         dio.httpClientAdapter = ConversionLayerAdapter(newClient);
         return;

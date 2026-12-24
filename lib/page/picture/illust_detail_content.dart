@@ -1,11 +1,12 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:pixez/component/painter_avatar.dart';
 import 'package:pixez/component/selectable_html.dart';
 import 'package:pixez/custom/widgets/mirror_badge.dart';
+import 'package:pixez/component/selection_horizontal_scroll.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/exts.dart';
 import 'package:pixez/i18n.dart';
@@ -20,6 +21,7 @@ import 'package:pixez/page/series/illust_series_page.dart';
 import 'package:pixez/page/user/user_store.dart';
 import 'package:pixez/page/user/users_page.dart';
 import 'package:pixez/supportor_plugin.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:share_plus/share_plus.dart';
 
 class IllustDetailContent extends StatefulWidget {
@@ -329,8 +331,10 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
                 contextMenuBuilder: (context, selectableRegionState) {
                   return _buildSelectionMenu(selectableRegionState, context);
                 },
-                child: SelectableHtml(
-                  data: caption.isEmpty ? "~" : caption,
+                child: SelectionHorizontalScroll(
+                  child: SelectableHtml(
+                    data: caption.isEmpty ? "~" : caption,
+                  ),
                 ),
               ),
             ),
@@ -461,6 +465,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
         break;
       case 2:
         {
+          HapticUtil.light();
           await Clipboard.setData(ClipboardData(text: f.name));
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
             duration: Duration(seconds: 1),
@@ -473,6 +478,7 @@ class _IllustDetailContentState extends State<IllustDetailContent> {
   Widget buildRow(BuildContext context, Tags f) {
     return GestureDetector(
       onLongPress: () async {
+        HapticUtil.heavy();
         await _longPressTag(context, f);
       },
       onTap: () {

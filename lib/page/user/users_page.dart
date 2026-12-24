@@ -19,7 +19,7 @@ import 'dart:io';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_mobx/flutter_mobx.dart';
 import 'package:path_provider/path_provider.dart';
@@ -33,10 +33,12 @@ import 'package:pixez/er/pixiv_image_source.dart';
 import 'package:pixez/i18n.dart';
 import 'package:pixez/lighting/lighting_store.dart';
 import 'package:pixez/main.dart';
+import 'package:pixez/utils/haptic_util.dart';
 import 'package:pixez/models/illust.dart';
 import 'package:pixez/network/api_client.dart';
 import 'package:pixez/page/follow/follow_list.dart';
 import 'package:pixez/page/novel/user/novel_users_page.dart';
+import 'package:pixez/page/painter/painter_list.dart';
 import 'package:pixez/page/picture/user_follow_button.dart';
 import 'package:pixez/page/report/report_items_page.dart';
 import 'package:pixez/page/shield/shield_page.dart';
@@ -122,8 +124,6 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
     _tabController.dispose();
     super.dispose();
   }
-
-  int _tabIndex = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -333,29 +333,20 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
             TabBar(
               controller: _tabController,
               onTap: (index) {
-                setState(() {
-                  _tabIndex = index;
-                });
+                HapticUtil.selectionClick();
+                if (_tabController.index == index &&
+                    _scrollController.hasClients) {
+                  _scrollController.animateTo(
+                    0,
+                    duration: const Duration(milliseconds: 300),
+                    curve: Curves.easeOut,
+                  );
+                }
               },
               tabs: [
-                GestureDetector(
-                  onDoubleTap: () {
-                    if (_tabIndex == 0) _scrollController.position.jumpTo(0);
-                  },
-                  child: Tab(text: I18n.of(context).works),
-                ),
-                GestureDetector(
-                  onDoubleTap: () {
-                    if (_tabIndex == 1) _scrollController.position.jumpTo(0);
-                  },
-                  child: Tab(text: I18n.of(context).bookmark),
-                ),
-                GestureDetector(
-                  onDoubleTap: () {
-                    if (_tabIndex == 2) _scrollController.position.jumpTo(0);
-                  },
-                  child: Tab(text: I18n.of(context).user_page_info_title),
-                ),
+                Tab(text: I18n.of(context).works),
+                Tab(text: I18n.of(context).bookmark),
+                Tab(text: I18n.of(context).user_page_info_title),
               ],
             ),
           ),
@@ -573,6 +564,21 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
                 },
               ),
             );
+          case 5:
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (BuildContext context) {
+                  return Scaffold(
+                    appBar: AppBar(
+                      title: Text(I18n.of(context).related_users),
+                    ),
+                    body: PainterList(
+                      futureGet: () => apiClient.getUserRelated(widget.id),
+                    ),
+                  );
+                },
+              ),
+            );
           default:
         }
       },
@@ -595,6 +601,10 @@ class _UsersPageState extends State<UsersPage> with TickerProviderStateMixin {
           PopupMenuItem<int>(
             value: 4,
             child: Text(I18n.of(context).novel_page),
+          ),
+          PopupMenuItem<int>(
+            value: 5,
+            child: Text(I18n.of(context).related_users),
           ),
         ];
       },

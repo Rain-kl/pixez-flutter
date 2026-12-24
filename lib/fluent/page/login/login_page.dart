@@ -14,9 +14,12 @@
  *
  */
 
+import 'dart:io';
+
 import 'package:bot_toast/bot_toast.dart';
 import 'package:fluent_ui/fluent_ui.dart';
 import 'package:pixez/custom_tab_plugin.dart';
+import 'package:pixez/er/fluent_leader.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/fluent/page/login/token_page.dart';
 import 'package:pixez/fluent/page/webview/webview_page.dart';
@@ -50,7 +53,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return ScaffoldPage(
-      bottomBar: CommandBar(
+      footer: CommandBar(
         primaryItems: [
           CommandBarButton(
             icon: Icon(FluentIcons.settings),
@@ -164,7 +167,24 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   _launch(url) async {
-    if (userSetting.networkMode.usesCompatibleConnection) {
+    if (Platform.isLinux) {
+      final result = await FluentLeader.push(
+        context,
+        WebViewPage(url: url, returnRedirectUrl: true),
+        icon: const Icon(FluentIcons.signin),
+        title: Text(I18n.of(context).login),
+        forceSkipWrap: true,
+      );
+      final resultUri = result is String ? result : null;
+      if (resultUri != null && resultUri.isNotEmpty && mounted) {
+        final parsedUri = Uri.tryParse(resultUri);
+        if (parsedUri != null) {
+          await Leader.pushWithUri(context, parsedUri);
+        }
+      }
+      return;
+    }
+    if (userSetting.oauthNetworkMode.usesCompatibleConnection) {
       // await WeissServer.listener();
       // await WeissPlugin.start();
       // await WeissPlugin.proxy();

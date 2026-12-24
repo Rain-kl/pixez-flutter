@@ -11,14 +11,14 @@
 
 ## 1. 业务目标与非目标
 
-- **目标**：保障 Fork 版 Android APK 可与官方版并存安装（`.feat` / `.debug` 后缀），维护独立 Android Release 自动发布流程，并在 `rhttp-dio-mock` 生效期间保持 iOS/Windows CI 不再安装冗余 Rust 工具链。
-- **非目标**：同步上游时不盲目覆盖 Fork `.github/workflows/`；如上游有安全修复或 runner 变更，应逐行审阅取舍。
+- **目标**：保障 Fork 版 Android APK 可与官方版并存安装（`.feat` / `.debug` 后缀），维护独立 Android Release 自动发布流程；随着 `rhttp-dio-mock` 退出并切回上游 `rhttp 0.18.0`，Android / iOS / Windows / Linux CI 均保留 Rust 工具链与 `plugins/rhttp/rhttp` 代码生成步骤。
+- **非目标**：同步上游时不盲目覆盖 Fork `.github/workflows/build_android.yml` 及 `release` `.feat` 后缀；如上游有安全修复或 runner 变更，应逐行审阅取舍。
 
 ## 2. 必须保留的不变量（Invariants）
 
 - **MUST**：`android/app/build.gradle.kts` 中 `release` 保持 `applicationIdSuffix = ".feat"`、`debug` 保持 `applicationIdSuffix = ".debug"`，且 `signingConfig` 仅在 `keystorePropertiesFile.exists()` 时应用。
 - **MUST**：保留 `.github/workflows/build_android.yml` 及 `scripts/setup_android_secrets.py`。
-- **MUST_NOT**：`rhttp-dio-mock` 活跃期间，CI 工作流不得重新引入冗余 `setup-rust-toolchain` 及 `plugins/rhttp` 构建步骤。
+- **MUST**：在使用上游 `rhttp 0.18.0` native assets 期间，CI 工作流保留 `setup-rust-toolchain` 及 `plugins/rhttp/rhttp` 构建/代码生成步骤。
 - **MUST_NOT**：严禁将真实签名密码、Secret 值写入代码或文档。
 
 > **安全待办**：`scripts/release.jks` 当前被跟踪在 Git 仓库中（历史提交引入）。本次迁移未擅自删除以免影响用户既有签名流程；建议人工核实是否为正式签名私钥，如是则尽快移出仓库、轮换密钥并仅保留 CI Secrets。

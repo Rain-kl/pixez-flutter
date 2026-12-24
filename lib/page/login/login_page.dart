@@ -17,7 +17,7 @@
 import 'dart:io';
 
 import 'package:bot_toast/bot_toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pixez/custom_tab_plugin.dart';
 import 'package:pixez/er/leader.dart';
 import 'package:pixez/i18n.dart';
@@ -133,7 +133,10 @@ class _LoginPageState extends State<LoginPage> {
                         SizedBox(height: 4),
                         OutlinedButton(
                           onPressed: () async {
-                            Leader.push(context, TokenPage());
+                            await showDialog(
+                              context: context,
+                              builder: (context) => TokenPage(),
+                            );
                           },
                           child: Text("Token"),
                         ),
@@ -185,7 +188,7 @@ class _LoginPageState extends State<LoginPage> {
       }
       return;
     }
-    if (userSetting.networkMode.usesCompatibleConnection) {
+    if (userSetting.oauthNetworkMode.usesCompatibleConnection) {
       // await WeissServer.listener();
       await WeissPlugin.start();
       await WeissPlugin.proxy();

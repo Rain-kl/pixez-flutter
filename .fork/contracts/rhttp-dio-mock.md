@@ -1,8 +1,9 @@
 # 定制功能行为契约：rhttp-dio-mock
 
-- **标题**：rhttp 与 dio_compatibility_layer 本地 Mock 依赖覆盖
+- **标题**：rhttp 与 dio_compatibility_layer 本地 Mock 依赖覆盖（已退出）
 - **侵入等级**：`L4`（因底层网络传输语义从 Rustls `rhttp` 变为标准 Dio `IOHttpClientAdapter`）
-- **关键等级**：`load_bearing: true`
+- **状态**：`retired`（同步 `0.9.114` 时按“问题优先”原则切回上游 `rhttp 0.18.0`，移除 `lib/custom/mocks/` 与对应 `dependency_overrides`；待 Android 虚拟机/真机验收通过后闭环）
+- **关键等级**：`load_bearing: false`
 - **负责人**：ryan
 - **关联 Manifest**：`.fork/manifest.yaml` -> `rhttp-dio-mock`
 - **迁移来源**：`docs/merge/rhttp-mock-merge-guide.md`、commits `984bbab1` / `d4330563` / `1786363d`

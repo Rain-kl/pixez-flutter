@@ -103,28 +103,7 @@ class _NavigationFrameworkState extends State<NavigationFramework>
       autofocus: true,
       child: Listener(
         child: NavigationView(
-          titleBar: TitleBar(
-            title:
-                _navigatorKey.currentState?.currentTitle ?? widget.defaultTitle,
-            onDragStarted: () => windowManager.startDragging(),
-            onDoubleTap: () async {
-              bool isMaximized = await windowManager.isMaximized();
-              if (!isMaximized) {
-                windowManager.maximize();
-              } else {
-                windowManager.unmaximize();
-              }
-            },
-            onBackRequested: _onGoBackPress,
-            isBackButtonEnabled: _navigatorKey.currentState?.canGoBack ?? false,
-            captionControls: SizedBox(
-              width: 138,
-              child: WindowCaption(
-                brightness: FluentTheme.of(context).brightness,
-                backgroundColor: Colors.transparent,
-              ),
-            ),
-          ),
+          titleBar: Builder(builder: _buildTitleBar),
           pane: NavigationPane(
             displayMode: widget.displayMode,
             header: widget.header,
@@ -168,6 +147,54 @@ class _NavigationFrameworkState extends State<NavigationFramework>
     );
   }
 
+  Widget _buildTitleBar(BuildContext context) {
+    const captionWidth = 138.0;
+    final view = NavigationView.dataOf(context);
+    final navigationButtonWidth =
+        view.pane?.size?.compactWidth ?? kCompactNavigationPaneWidth;
+    final navigationControlsWidth =
+        navigationButtonWidth *
+        (view.toggleButtonPosition == PaneToggleButtonPosition.titleBar
+            ? 2
+            : 1);
+
+    return Stack(
+      children: [
+        TitleBar(
+          title:
+              _navigatorKey.currentState?.currentTitle ?? widget.defaultTitle,
+          onBackRequested: _onGoBackPress,
+          isBackButtonEnabled: _navigatorKey.currentState?.canGoBack ?? false,
+          captionControls: SizedBox(
+            width: captionWidth,
+            child: WindowCaption(
+              brightness: FluentTheme.of(context).brightness,
+              backgroundColor: Colors.transparent,
+            ),
+          ),
+        ),
+        // Restrict window gestures to the title area between the buttons.
+        PositionedDirectional(
+          top: 0,
+          bottom: 0,
+          start: navigationControlsWidth,
+          end: captionWidth,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanStart: (_) => windowManager.startDragging(),
+            onDoubleTap: () async {
+              if (await windowManager.isMaximized()) {
+                await windowManager.unmaximize();
+              } else {
+                await windowManager.maximize();
+              }
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onPointerDown(PointerDownEvent event) {
     if (event.kind != PointerDeviceKind.mouse) return;
     switch (event.buttons) {
@@ -204,6 +231,7 @@ class PixEzNavigator extends StatefulWidget {
   final int initIndex;
   final int temporaryIndex;
   final Route<dynamic>? Function(RouteSettings)? onGenerateRoute;
+  static GlobalKey<PixEzNavigatorState>? _first;
 
   PixEzNavigator({
     super.key,
@@ -211,7 +239,10 @@ class PixEzNavigator extends StatefulWidget {
     required this.temporaryIndex,
     required this.onUpdate,
     this.onGenerateRoute,
-  }) {}
+  }) {
+    if (key is GlobalKey<PixEzNavigatorState>)
+      _first ??= key as GlobalKey<PixEzNavigatorState>;
+  }
 
   @override
   PixEzNavigatorState createState() => PixEzNavigatorState();
@@ -229,6 +260,8 @@ class PixEzNavigator extends StatefulWidget {
         ? context.findRootAncestorStateOfType<PixEzNavigatorState>() ??
               navigator
         : navigator ?? context.findAncestorStateOfType<PixEzNavigatorState>();
+
+    navigator ??= _first?.currentState;
 
     assert(() {
       if (navigator == null) {
@@ -261,6 +294,17 @@ class PixEzNavigator extends StatefulWidget {
   static void pop<T>(BuildContext context, [T? result]) =>
       of(context).pop(result);
 
+  static RouteObserver<ModalRoute<dynamic>>? routeObserverOf(
+    BuildContext context, {
+    bool rootNavigator = false,
+  }) {
+    try {
+      return of(context, rootNavigator: rootNavigator).routeObserver;
+    } catch (_) {
+      return null;
+    }
+  }
+
   // static Future<dynamic> forward(BuildContext context) => of(context).forward();
 }
 
@@ -268,6 +312,7 @@ class PixEzNavigatorState extends State<PixEzNavigator> {
   late final _PixEzNavigatorObserver _navigatorObserver;
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
+  RouteObserver<ModalRoute<dynamic>> get routeObserver => _navigatorObserver;
   NavigatorState get navigator => navigatorKey.currentState!;
   bool get canGoBack => navigator.canPop();
   // bool get canForward => _navigatorObserver.canForward;
@@ -324,7 +369,7 @@ class PixEzNavigatorState extends State<PixEzNavigator> {
   // Future<dynamic> forward() => _navigatorObserver.forward();
 }
 
-class _PixEzNavigatorObserver extends NavigatorObserver {
+class _PixEzNavigatorObserver extends RouteObserver<ModalRoute<dynamic>> {
   late int _cacheIndex;
   Widget? _cacheTitle = null;
   Widget? _cacheIcon = null;
@@ -388,6 +433,24 @@ class _PixEzNavigatorObserver extends NavigatorObserver {
     _updateIndex(previousRoute);
   }
 
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didRemove(route, previousRoute);
+    if (_current == route) {
+      _current = previousRoute;
+      _updateIndex(previousRoute);
+    }
+  }
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
+    super.didReplace(newRoute: newRoute, oldRoute: oldRoute);
+    if (_current == oldRoute) {
+      _current = newRoute;
+      _updateIndex(newRoute);
+    }
+  }
+
   void _updateIndex(Route<dynamic>? route) {
     if (route is _PixEzTemporaryRoute) {
       _cacheIndex = -1;
@@ -405,7 +468,13 @@ class _PixEzNavigatorObserver extends NavigatorObserver {
 }
 
 class PixEzPageRoute<T> extends FluentPageRoute<T> {
-  PixEzPageRoute({required super.builder});
+  PixEzPageRoute({
+    required super.builder,
+    super.maintainState,
+    super.barrierLabel,
+    super.settings,
+    super.fullscreenDialog,
+  });
 
   bool get isTemporary => this is _PixEzTemporaryRoute;
 

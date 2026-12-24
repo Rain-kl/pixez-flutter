@@ -94,7 +94,7 @@ class ApiClient {
       settings: PixezNetworkSettings.forImages(
         userSetting.pictureSource,
         userSetting.networkMode,
-    ),
+      ),
     );
     return ConversionLayerAdapter(compatibleClient);
   }
@@ -215,6 +215,13 @@ class ApiClient {
             maxStale: Duration(minutes: 2),
           )
           .toOptions(),
+    );
+  }
+
+  Future<Response> getUserRelated(int seed_user_id) async {
+    return httpClient.get(
+      "/v1/user/related?filter=for_android",
+      queryParameters: {"seed_user_id": seed_user_id},
     );
   }
 

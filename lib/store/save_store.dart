@@ -20,7 +20,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:bot_toast/bot_toast.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mobx/mobx.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pixez/document_plugin.dart';
@@ -300,7 +300,7 @@ abstract class _SaveStoreBase with Store {
     int index, {
     bool redo = false,
   }) async {
-    if (Platform.isAndroid || Platform.isWindows) {
+    if (Platform.isAndroid || Platform.isWindows || Platform.isLinux) {
       try {
         String targetFileName = applySingleFolder(illusts, fileName);
         final isExist = await DocumentPlugin.exist(targetFileName);
@@ -323,7 +323,10 @@ abstract class _SaveStoreBase with Store {
     int sanityLevel,
     String fileName,
   ) async {
-    if (Platform.isAndroid || Platform.isIOS || Platform.isWindows) {
+    if (Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isWindows ||
+        Platform.isLinux) {
       try {
         String overFileName = fileName;
         if (userSetting.singleFolder) {

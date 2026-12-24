@@ -64,8 +64,10 @@ val packageName = if (isGooglePlay) {
 
 android {
     namespace = "com.perol.pixez"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "28.2.13676358"
+
+    val isBuildingBundle = gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -79,17 +81,19 @@ android {
     defaultConfig {
         applicationId = packageName
         minSdk = flutter.minSdkVersion
-        targetSdk = 35
-        versionCode = 10010021
-        versionName = "0.9.102 cloud"
+        targetSdk = 37
+        versionCode = 10010150
+        versionName = "0.9.114 Simulacrum"
         buildConfigField("boolean", "IS_GOOGLEPLAY", isGooglePlay.toString())
         ndk {
             abiFilters.addAll(arrayOf("armeabi-v7a", "arm64-v8a", "x86_64"))
         }
     }
+
+
+
     splits {
         abi {
-            val isBuildingBundle = gradle.startParameter.taskNames.any { it.lowercase().contains("bundle") }
             isEnable = !isBuildingBundle
             reset()
             include("armeabi-v7a", "arm64-v8a", "x86_64")
@@ -109,9 +113,10 @@ android {
     }
 
     buildTypes {
-        getByName("debug") {
+        debug {
             applicationIdSuffix = ".debug"
         }
+
         getByName("release") {
             applicationIdSuffix = ".feat"
             if (keystorePropertiesFile.exists()) {
@@ -124,6 +129,14 @@ android {
         sourceSets {
             getByName("release") {
                 manifest.srcFile("src/googlePlayRelease/AndroidManifest.xml")
+            }
+        }
+    }
+
+    if (!isBuildingBundle) {
+        packaging {
+            jniLibs {
+                useLegacyPackaging = true
             }
         }
     }

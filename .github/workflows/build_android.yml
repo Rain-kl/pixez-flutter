@@ -60,15 +60,23 @@ jobs:
           distribution: 'temurin'
           java-version: 17
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - name: Set up mise
+        uses: jdx/mise-action@v5
+
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          flutter-version: '3.44.0'
-          channel: 'stable'
-          cache: true
+          toolchain: '1.98.1'
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
       - name: Install Flutter dependencies
         run: flutter pub get
+
+      - name: Generate rhttp files
+        working-directory: plugins/rhttp/rhttp
+        run: |
+          flutter pub get
+          dart run build_runner build
 
       - name: Generate app files
         run: dart run build_runner build --delete-conflicting-outputs
